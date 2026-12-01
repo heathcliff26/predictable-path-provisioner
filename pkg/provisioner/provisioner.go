@@ -25,6 +25,9 @@ const (
 	defaultPathTemplate    = "{{pvc.namespace}}/{{pvc.name}}"
 
 	pvProvisionedByAnnotation = "pv.kubernetes.io/provisioned-by"
+	pvcNameLabel              = "predictable-path-provisioner.heathcliff.eu/pvc-name"
+	pvcNamespaceLabel         = "predictable-path-provisioner.heathcliff.eu/pvc-namespace"
+	NodeLabel                 = "predictable-path-provisioner.heathcliff.eu/node"
 
 	parameterBasePath     = "basePath"
 	parameterPathTemplate = "pathTemplate"
@@ -109,6 +112,11 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 	pv := &corev1.PersistentVolume{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
+			Labels: map[string]string{
+				pvcNameLabel:      opts.PVC.Name,
+				pvcNamespaceLabel: opts.PVC.Namespace,
+				NodeLabel:         p.node,
+			},
 			Annotations: map[string]string{
 				pvProvisionedByAnnotation: p.name,
 			},

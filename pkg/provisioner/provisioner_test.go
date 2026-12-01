@@ -232,6 +232,9 @@ func TestProvision(t *testing.T) {
 		require.Equal("test-pvc", pv.Spec.ClaimRef.Name)
 		require.Equal(types.UID("12345"), pv.Spec.ClaimRef.UID)
 		require.NotNil(pv.Spec.NodeAffinity)
+		require.Equal(pvc.Name, pv.Labels[pvcNameLabel])
+		require.Equal(pvc.Namespace, pv.Labels[pvcNamespaceLabel])
+		require.Equal(p.node, pv.Labels[NodeLabel])
 
 		require.DirExists(filepath.Join(tmpDir, pv.Spec.Local.Path), "Volume directory should be created on disk")
 	})
