@@ -57,7 +57,7 @@
 				
 				<option value="file0">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/log.go (100.0%)</option>
 				
-				<option value="file1">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/provisioner.go (97.6%)</option>
+				<option value="file1">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/provisioner.go (97.4%)</option>
 				
 				<option value="file2">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/root.go (60.7%)</option>
 				
@@ -214,7 +214,8 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
                 <span class="cov8" title="1">return nil, controller.ProvisioningFinished, err
 </span>        }
 
-        <span class="cov8" title="1">path := createFilePath(cfg, opts.PVC)
+        <span class="cov8" title="1">name := opts.PVName
+        path := createFilePath(cfg, opts.PVC)
         pathWithHostPrefix := filepath.Join(hostPrefix, path)
 </span>
         // #nosec G301 -- Directory permissions are decided by umask
@@ -231,12 +232,6 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
         <span class="cov8" title="1">err = os.Chmod(pathWithHostPrefix, 0777)
         if err != nil </span>{
                 <span class="cov0" title="0">return nil, controller.ProvisioningFinished, fmt.Errorf("failed to set permissions on volume: %w", err)
-</span>        }
-
-        <span class="cov8" title="1">name := fmt.Sprintf("%s-pvc-%s", opts.PVC.Namespace, opts.PVC.Name)
-        if len(name) &gt; 253 </span>{
-                <span class="cov8" title="1">slog.Info("Derived Volume name is longer than 253 characters, falling back to recommended name", slog.String("derived", name), slog.String("recommended", opts.PVName))
-                name = opts.PVName
 </span>        }
 
         <span class="cov8" title="1">pv := &amp;corev1.PersistentVolume{
