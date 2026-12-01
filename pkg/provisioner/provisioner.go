@@ -86,6 +86,7 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 		return nil, controller.ProvisioningFinished, err
 	}
 
+	name := opts.PVName
 	path := createFilePath(cfg, opts.PVC)
 	pathWithHostPrefix := filepath.Join(hostPrefix, path)
 
@@ -103,12 +104,6 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 	err = os.Chmod(pathWithHostPrefix, 0777)
 	if err != nil {
 		return nil, controller.ProvisioningFinished, fmt.Errorf("failed to set permissions on volume: %w", err)
-	}
-
-	name := fmt.Sprintf("%s-pvc-%s", opts.PVC.Namespace, opts.PVC.Name)
-	if len(name) > 253 {
-		slog.Info("Derived Volume name is longer than 253 characters, falling back to recommended name", slog.String("derived", name), slog.String("recommended", opts.PVName))
-		name = opts.PVName
 	}
 
 	pv := &corev1.PersistentVolume{

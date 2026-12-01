@@ -1,7 +1,6 @@
 package provisioner
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -168,6 +167,7 @@ func TestProvision(t *testing.T) {
 		require.Equal(controller.ProvisioningFinished, state, "Provisioning state should be finished")
 		require.ErrorContains(err, "failed to create volume", "Error message should indicate failure to create base path")
 	})
+
 	t.Run("SuccessGeneratedPVAndHostPath", func(t *testing.T) {
 		require := require.New(t)
 
@@ -221,82 +221,15 @@ func TestProvision(t *testing.T) {
 		require.Equal(controller.ProvisioningFinished, state)
 		require.NotNil(pv)
 
-		require.Equal("test-ns-pvc-test-pvc", pv.Name)
-		require.Equal("test-name", pv.Annotations[pvProvisionedByAnnotation])
-		require.Equal(fmt.Sprintf("/test-volumes/%s/%s", pvc.Namespace, pvc.Name), pv.Spec.Local.Path)
-		require.Equal([]corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}, pv.Spec.AccessModes)
-		require.Equal(opts.PVC.Spec.Resources.Requests, pv.Spec.Capacity)
-		require.Equal("local-sc", pv.Spec.StorageClassName)
-		require.NotNil(pv.Spec.ClaimRef)
-		require.Equal(pvc.Namespace, pv.Spec.ClaimRef.Namespace)
-		require.Equal(pvc.Name, pv.Spec.ClaimRef.Name)
-		require.Equal(types.UID("12345"), pv.Spec.ClaimRef.UID)
-		require.NotNil(pv.Spec.NodeAffinity)
-
-		require.DirExists(filepath.Join(tmpDir, pv.Spec.Local.Path), "Volume directory should be created on disk")
-	})
-	t.Run("SuccessUseRecommendedName", func(t *testing.T) {
-		require := require.New(t)
-
-		tmpDir := t.TempDir()
-		oldPrefix := hostPrefix
-		hostPrefix = tmpDir
-		t.Cleanup(func() {
-			hostPrefix = oldPrefix
-		})
-
-		reclaimPolicy := corev1.PersistentVolumeReclaimDelete
-		volumeMode := corev1.PersistentVolumeFilesystem
-		pvc := &corev1.PersistentVolumeClaim{
-			TypeMeta: metav1.TypeMeta{
-				APIVersion: "v1",
-				Kind:       "PersistentVolumeClaim",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:            "very-long-pvc-name-that-is-closer-to-the-maximum-length-allowed-for-a-kubernetes-resource-name-and-should-trigger-the-fallback-to-the-recommended-name",
-				Namespace:       "also-very-long-namespace-name-that-is-closer-to-the-maximum-length-allowed-by-kubernetes-and-should-trigger-the-fallback-to-the-recommended-name",
-				UID:             types.UID("12345"),
-				ResourceVersion: "7",
-			},
-			Spec: corev1.PersistentVolumeClaimSpec{
-				AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-				Resources: corev1.VolumeResourceRequirements{
-					Requests: corev1.ResourceList{
-						corev1.ResourceStorage: resource.MustParse("1Gi"),
-					},
-				},
-				VolumeMode: &volumeMode,
-			},
-		}
-
-		opts := controller.ProvisionOptions{
-			PVName: "test-pv",
-			StorageClass: &storagev1.StorageClass{
-				ObjectMeta: metav1.ObjectMeta{Name: "local-sc"},
-				Parameters: map[string]string{
-					parameterBasePath:     "/test-volumes",
-					parameterPathTemplate: "{{pvc.namespace}}/{{pvc.name}}",
-				},
-				ReclaimPolicy: &reclaimPolicy,
-			},
-			PVC: pvc,
-		}
-
-		p := NewProvisioner("test-name", "test-node")
-		pv, state, err := p.Provision(t.Context(), opts)
-		require.NoError(err)
-		require.Equal(controller.ProvisioningFinished, state)
-		require.NotNil(pv)
-
 		require.Equal("test-pv", pv.Name)
 		require.Equal("test-name", pv.Annotations[pvProvisionedByAnnotation])
-		require.Equal(fmt.Sprintf("/test-volumes/%s/%s", pvc.Namespace, pvc.Name), pv.Spec.Local.Path)
+		require.Equal("/test-volumes/test-ns/test-pvc", pv.Spec.Local.Path)
 		require.Equal([]corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}, pv.Spec.AccessModes)
 		require.Equal(opts.PVC.Spec.Resources.Requests, pv.Spec.Capacity)
 		require.Equal("local-sc", pv.Spec.StorageClassName)
 		require.NotNil(pv.Spec.ClaimRef)
-		require.Equal(pvc.Namespace, pv.Spec.ClaimRef.Namespace)
-		require.Equal(pvc.Name, pv.Spec.ClaimRef.Name)
+		require.Equal("test-ns", pv.Spec.ClaimRef.Namespace)
+		require.Equal("test-pvc", pv.Spec.ClaimRef.Name)
 		require.Equal(types.UID("12345"), pv.Spec.ClaimRef.UID)
 		require.NotNil(pv.Spec.NodeAffinity)
 
