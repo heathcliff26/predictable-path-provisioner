@@ -25,9 +25,8 @@ spec:
         - /bin/bash
         - -c
         - |
-          echo "This is a test file for the simple PVC" > /data/test-file
+          echo "This is a test file for the PVC" > /data/test-file
           ls -l /data
-          [ -f /data/test-file ] && echo "Second file for recreate test" > /data/test-file-2
           echo "Done"
       volumeMounts:
         - name: data
