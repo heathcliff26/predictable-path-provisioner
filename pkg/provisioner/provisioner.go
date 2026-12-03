@@ -23,13 +23,17 @@ const (
 const (
 	defaultProvisionerName = "heathcliff.eu/predictable-path-provisioner"
 	DefaultBasePath        = "/var/lib/predictable-path-provisioner"
-	defaultPathTemplate    = "{{pvc.namespace}}/{{pvc.name}}"
+	defaultPathTemplate    = templateKeyPVCNamespace + "/" + templateKeyPVCName
 
 	pvProvisionedByAnnotation = "pv.kubernetes.io/provisioned-by"
 	pvcHashLabel              = "p3.heathcliff.eu/pvc-hash"
 
 	parameterBasePath     = "basePath"
 	parameterPathTemplate = "pathTemplate"
+
+	templateKeyPVCNamespace = "{{pvc.namespace}}"
+	templateKeyPVCName      = "{{pvc.name}}"
+	templateKeyPVCUID       = "{{pvc.uid}}"
 )
 
 var hostPrefix = "/host"

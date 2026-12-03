@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,7 +31,7 @@ func TestEvalPathTemplate(t *testing.T) {
 			PVCName:      "my-pvc",
 			PVCNamespace: "my-namespace",
 			PVCUID:       "12345",
-			Template:     "pvc-{{pvc.uid}}",
+			Template:     fmt.Sprintf("pvc-%s", templateKeyPVCUID),
 			Expected:     "pvc-12345",
 		},
 		{
@@ -46,7 +47,7 @@ func TestEvalPathTemplate(t *testing.T) {
 			PVCName:      "my-pvc",
 			PVCNamespace: "my-namespace",
 			PVCUID:       "12345",
-			Template:     "ns-{{pvc.namespace}}-pvc-{{pvc.name}}-uid-{{pvc.uid}}",
+			Template:     fmt.Sprintf("ns-%s-pvc-%s-uid-%s", templateKeyPVCNamespace, templateKeyPVCName, templateKeyPVCUID),
 			Expected:     "ns-my-namespace-pvc-my-pvc-uid-12345",
 		},
 	}
@@ -70,7 +71,7 @@ func TestEvalPathTemplate(t *testing.T) {
 func TestCreateFilePath(t *testing.T) {
 	cfg := storageConfig{
 		BasePath:     "/base/path",
-		PathTemplate: "{{pvc.namespace}}/{{pvc.name}}",
+		PathTemplate: defaultPathTemplate,
 	}
 	pvc := &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{
@@ -103,11 +104,11 @@ func TestNewStorageConfig(t *testing.T) {
 			Name: "ValidParameters",
 			Parameters: map[string]string{
 				parameterBasePath:     "/custom/base/path",
-				parameterPathTemplate: "custom/{{pvc.uid}}",
+				parameterPathTemplate: fmt.Sprintf("custom/%s", templateKeyPVCUID),
 			},
 			ExpectedConfig: storageConfig{
 				BasePath:     "/custom/base/path",
-				PathTemplate: "custom/{{pvc.uid}}",
+				PathTemplate: fmt.Sprintf("custom/%s", templateKeyPVCUID),
 			},
 		},
 		{
@@ -134,7 +135,7 @@ func TestNewStorageConfig(t *testing.T) {
 		{
 			Name: "InvalidPathTemplate",
 			Parameters: map[string]string{
-				parameterPathTemplate: "../pvc-{{pvc.uid}}",
+				parameterPathTemplate: fmt.Sprintf("../pvc-%s", templateKeyPVCUID),
 			},
 			ExpectError: "pathTemplate must evaluate to a relative path located within basePath",
 		},

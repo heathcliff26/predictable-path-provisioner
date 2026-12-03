@@ -208,7 +208,7 @@ func TestProvision(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "local-sc"},
 				Parameters: map[string]string{
 					parameterBasePath:     "/test-volumes",
-					parameterPathTemplate: "{{pvc.namespace}}/{{pvc.name}}",
+					parameterPathTemplate: defaultPathTemplate,
 				},
 				ReclaimPolicy: &reclaimPolicy,
 			},
@@ -250,7 +250,7 @@ func TestProvision(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{Name: "local-sc"},
 			Parameters: map[string]string{
 				parameterBasePath:     "/test-volumes",
-				parameterPathTemplate: "{{pvc.namespace}}/{{pvc.name}}",
+				parameterPathTemplate: defaultPathTemplate,
 			},
 			ReclaimPolicy: &reclaimPolicy,
 		}
@@ -316,7 +316,7 @@ func TestProvision(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{Name: "local-sc"},
 			Parameters: map[string]string{
 				parameterBasePath:     "/test-volumes",
-				parameterPathTemplate: "{{pvc.namespace}}/{{pvc.name}}",
+				parameterPathTemplate: defaultPathTemplate,
 			},
 			ReclaimPolicy: &reclaimPolicy,
 		}

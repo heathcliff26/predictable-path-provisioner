@@ -45,9 +45,9 @@ func createFilePath(cfg storageConfig, pvc *corev1.PersistentVolumeClaim) string
 
 func evalPathTemplate(template string, pvc *corev1.PersistentVolumeClaim) string {
 	values := map[string]string{
-		"{{pvc.namespace}}": pvc.Namespace,
-		"{{pvc.name}}":      pvc.Name,
-		"{{pvc.uid}}":       string(pvc.UID),
+		templateKeyPVCNamespace: pvc.Namespace,
+		templateKeyPVCName:      pvc.Name,
+		templateKeyPVCUID:       string(pvc.UID),
 	}
 	volume := template
 	for k, v := range values {
