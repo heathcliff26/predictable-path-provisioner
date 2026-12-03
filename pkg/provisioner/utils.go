@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/sig-storage-lib-external-provisioner/v13/controller"
 )
 
 func newStorageConfig(sc *storagev1.StorageClass) (storageConfig, error) {
@@ -125,4 +127,20 @@ func createClaimRef(pvc *corev1.PersistentVolumeClaim) *corev1.ObjectReference {
 		UID:             pvc.UID,
 		ResourceVersion: pvc.ResourceVersion,
 	}
+}
+
+func getPVName(opts controller.ProvisionOptions, cfg storageConfig) string {
+	if opts.StorageClass.ReclaimPolicy == nil || *opts.StorageClass.ReclaimPolicy == corev1.PersistentVolumeReclaimDelete {
+		return opts.PVName
+	}
+	if strings.Contains(cfg.PathTemplate, templateKeyPVCUID) {
+		return opts.PVName
+	}
+
+	name := fmt.Sprintf("%s-pvc-%s", opts.PVC.Namespace, opts.PVC.Name)
+	if len(name) > 253 {
+		slog.Info("Derived Volume name is longer than 253 characters, falling back to recommended name", slog.String("derived", name), slog.String("recommended", opts.PVName))
+		return opts.PVName
+	}
+	return name
 }
