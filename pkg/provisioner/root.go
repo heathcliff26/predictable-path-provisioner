@@ -63,7 +63,7 @@ func run() {
 
 	slog.Info("Starting predictable-path-provisioner", "version", version.Version(), "provisionerName", provisionerName, "node", node)
 
-	p := NewProvisioner(provisionerName, node)
+	p := NewProvisioner(provisionerName, node, client)
 
 	ctx := context.Background()
 

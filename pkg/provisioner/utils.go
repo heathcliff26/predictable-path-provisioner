@@ -1,6 +1,8 @@
 package provisioner
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -106,4 +108,21 @@ func getProvisionerName() string {
 		return defaultProvisionerName
 	}
 	return name
+}
+
+func generatePVCHash(pvc *corev1.PersistentVolumeClaim, path string) string {
+	s := fmt.Sprintf("%s/%s;%s", pvc.Namespace, pvc.Name, path)
+	hash := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(hash[:31]) // Drop the last byte to make it less than 63 characters long
+}
+
+func createClaimRef(pvc *corev1.PersistentVolumeClaim) *corev1.ObjectReference {
+	return &corev1.ObjectReference{
+		APIVersion:      pvc.APIVersion,
+		Kind:            pvc.Kind,
+		Namespace:       pvc.Namespace,
+		Name:            pvc.Name,
+		UID:             pvc.UID,
+		ResourceVersion: pvc.ResourceVersion,
+	}
 }

@@ -11,6 +11,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/sig-storage-lib-external-provisioner/v13/controller"
 )
 
@@ -25,6 +26,7 @@ const (
 	defaultPathTemplate    = "{{pvc.namespace}}/{{pvc.name}}"
 
 	pvProvisionedByAnnotation = "pv.kubernetes.io/provisioned-by"
+	pvcHashLabel              = "p3.heathcliff.eu/pvc-hash"
 
 	parameterBasePath     = "basePath"
 	parameterPathTemplate = "pathTemplate"
@@ -33,8 +35,9 @@ const (
 var hostPrefix = "/host"
 
 type provisioner struct {
-	name string
-	node string
+	name   string
+	node   string
+	client kubernetes.Interface
 }
 
 type storageConfig struct {
@@ -46,10 +49,11 @@ type storageConfig struct {
 var _ controller.Provisioner = (*provisioner)(nil)
 var _ controller.BlockProvisioner = (*provisioner)(nil)
 
-func NewProvisioner(name, node string) *provisioner {
+func NewProvisioner(name, node string, client kubernetes.Interface) *provisioner {
 	return &provisioner{
-		name: name,
-		node: node,
+		name:   name,
+		node:   node,
+		client: client,
 	}
 }
 
@@ -63,7 +67,7 @@ func NewProvisioner(name, node string) *provisioner {
 // provisioning the volume. The provisioner must return either final error (with
 // ProvisioningFinished) or success eventually, otherwise the controller will try
 // forever (unless FailedProvisionThreshold is set).
-func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOptions) (*corev1.PersistentVolume, controller.ProvisioningState, error) {
+func (p *provisioner) Provision(ctx context.Context, opts controller.ProvisionOptions) (*corev1.PersistentVolume, controller.ProvisioningState, error) {
 	if opts.StorageClass == nil {
 		return nil, controller.ProvisioningFinished, fmt.Errorf("storage class is required")
 	}
@@ -86,8 +90,21 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 		return nil, controller.ProvisioningFinished, err
 	}
 
-	name := opts.PVName
 	path := createFilePath(cfg, opts.PVC)
+
+	pvcHash := generatePVCHash(opts.PVC, path)
+
+	pvs, err := p.client.CoreV1().PersistentVolumes().List(ctx, metav1.ListOptions{
+		LabelSelector: fmt.Sprintf("%s=%s", pvcHashLabel, pvcHash),
+	})
+	if err != nil {
+		return nil, controller.ProvisioningFinished, fmt.Errorf("failed to list persistent volumes: %w", err)
+	}
+	if len(pvs.Items) > 0 && pvs.Items[0].Annotations[pvProvisionedByAnnotation] == p.name {
+		return p.recycle(ctx, &pvs.Items[0], opts.PVC)
+	}
+
+	name := opts.PVName
 	pathWithHostPrefix := filepath.Join(hostPrefix, path)
 
 	// #nosec G301 -- Directory permissions are decided by umask
@@ -109,6 +126,9 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 	pv := &corev1.PersistentVolume{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
+			Labels: map[string]string{
+				pvcHashLabel: pvcHash,
+			},
 			Annotations: map[string]string{
 				pvProvisionedByAnnotation: p.name,
 			},
@@ -120,15 +140,8 @@ func (p *provisioner) Provision(_ context.Context, opts controller.ProvisionOpti
 					Path: path,
 				},
 			},
-			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-			ClaimRef: &corev1.ObjectReference{
-				APIVersion:      opts.PVC.APIVersion,
-				Kind:            opts.PVC.Kind,
-				Namespace:       opts.PVC.Namespace,
-				Name:            opts.PVC.Name,
-				UID:             opts.PVC.UID,
-				ResourceVersion: opts.PVC.ResourceVersion,
-			},
+			AccessModes:                   []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+			ClaimRef:                      createClaimRef(opts.PVC),
 			PersistentVolumeReclaimPolicy: *opts.StorageClass.ReclaimPolicy,
 			StorageClassName:              opts.StorageClass.Name,
 			VolumeMode:                    opts.PVC.Spec.VolumeMode,
@@ -179,4 +192,15 @@ func (p *provisioner) Delete(_ context.Context, pv *corev1.PersistentVolume) err
 // SupportsBlock returns whether provisioner supports block volume.
 func (p *provisioner) SupportsBlock(_ context.Context) bool {
 	return false
+}
+
+// Recycle the existing volume.
+func (p *provisioner) recycle(ctx context.Context, pv *corev1.PersistentVolume, pvc *corev1.PersistentVolumeClaim) (*corev1.PersistentVolume, controller.ProvisioningState, error) {
+	pv.Spec.ClaimRef = createClaimRef(pvc)
+
+	pv, err := p.client.CoreV1().PersistentVolumes().Update(ctx, pv, metav1.UpdateOptions{})
+	if err != nil {
+		return nil, controller.ProvisioningFinished, fmt.Errorf("failed to update persistent volume: %w", err)
+	}
+	return pv, controller.ProvisioningFinished, nil
 }
