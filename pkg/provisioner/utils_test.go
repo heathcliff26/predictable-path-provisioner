@@ -9,6 +9,7 @@ import (
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/sig-storage-lib-external-provisioner/v13/controller"
 )
 
 func TestEvalPathTemplate(t *testing.T) {
@@ -359,6 +360,102 @@ func TestGetProvisionerName(t *testing.T) {
 		t.Setenv(envProvisionerName, "test-provisioner")
 		assert.Equal(t, "test-provisioner", getProvisionerName(), "Should return custom provisioner name from env variable")
 	})
+}
+
+func TestGetPVName(t *testing.T) {
+	pvc := &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "my-pvc",
+			Namespace: "my-namespace",
+			UID:       types.UID("12345"),
+		},
+	}
+
+	tMatrix := []struct {
+		Name   string
+		Opts   controller.ProvisionOptions
+		Cfg    storageConfig
+		Result string
+	}{
+		{
+			Name: "WithUID",
+			Opts: controller.ProvisionOptions{
+				PVName: "pv-name",
+				PVC:    pvc,
+				StorageClass: &storagev1.StorageClass{
+					ReclaimPolicy: pointer(corev1.PersistentVolumeReclaimRetain),
+				},
+			},
+			Cfg: storageConfig{
+				PathTemplate: "pvc-{{pvc.uid}}",
+			},
+			Result: "pv-name",
+		},
+		{
+			Name: "WithoutUID",
+			Opts: controller.ProvisionOptions{
+				PVName: "pv-name",
+				PVC:    pvc,
+				StorageClass: &storagev1.StorageClass{
+					ReclaimPolicy: pointer(corev1.PersistentVolumeReclaimRetain),
+				},
+			},
+			Cfg: storageConfig{
+				PathTemplate: "pvc-{{pvc.namespace}}-{{pvc.name}}",
+			},
+			Result: "my-namespace-pvc-my-pvc",
+		},
+		{
+			Name: "PolicyDelete",
+			Opts: controller.ProvisionOptions{
+				PVName: "pv-name",
+				PVC:    pvc,
+				StorageClass: &storagev1.StorageClass{
+					ReclaimPolicy: pointer(corev1.PersistentVolumeReclaimDelete),
+				},
+			},
+			Cfg: storageConfig{
+				PathTemplate: "pvc-{{pvc.namespace}}-{{pvc.name}}",
+			},
+			Result: "pv-name",
+		},
+		{
+			Name: "PolicyNil",
+			Opts: controller.ProvisionOptions{
+				PVName:       "pv-name",
+				PVC:          pvc,
+				StorageClass: &storagev1.StorageClass{},
+			},
+			Cfg: storageConfig{
+				PathTemplate: "pvc-{{pvc.namespace}}-{{pvc.name}}",
+			},
+			Result: "pv-name",
+		},
+		{
+			Name: "NameTooLong",
+			Opts: controller.ProvisionOptions{
+				PVName: "pv-name",
+				PVC: &corev1.PersistentVolumeClaim{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "my-pvc-name-that-is-way-too-long-to-be-used-as-a-volume-name-in-kubernetes-and-should-fall-back-to-the-recommended-name",
+						Namespace: "my-namespace-that-is-also-way-too-long-to-be-used-as-a-volume-name-in-kubernetes-and-should-fall-back-to-the-recommended-name-as-well",
+						UID:       types.UID("12345"),
+					},
+				},
+				StorageClass: &storagev1.StorageClass{
+					ReclaimPolicy: pointer(corev1.PersistentVolumeReclaimRetain),
+				},
+			},
+			Result: "pv-name",
+		},
+	}
+	for _, tCase := range tMatrix {
+		t.Run(tCase.Name, func(t *testing.T) {
+			assert := assert.New(t)
+			result := getPVName(tCase.Opts, tCase.Cfg)
+			assert.Equal(tCase.Result, result, "Should match the expected PV name")
+		})
+	}
 }
 
 func pointer[T any](v T) *T {

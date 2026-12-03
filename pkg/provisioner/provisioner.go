@@ -108,7 +108,6 @@ func (p *provisioner) Provision(ctx context.Context, opts controller.ProvisionOp
 		return p.recycle(ctx, &pvs.Items[0], opts.PVC)
 	}
 
-	name := opts.PVName
 	pathWithHostPrefix := filepath.Join(hostPrefix, path)
 
 	// #nosec G301 -- Directory permissions are decided by umask
@@ -129,7 +128,7 @@ func (p *provisioner) Provision(ctx context.Context, opts controller.ProvisionOp
 
 	pv := &corev1.PersistentVolume{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: name,
+			Name: getPVName(opts, cfg),
 			Labels: map[string]string{
 				pvcHashLabel: pvcHash,
 			},
