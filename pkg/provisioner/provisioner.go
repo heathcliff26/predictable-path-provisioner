@@ -202,5 +202,6 @@ func (p *provisioner) recycle(ctx context.Context, pv *corev1.PersistentVolume, 
 	if err != nil {
 		return nil, controller.ProvisioningFinished, fmt.Errorf("failed to update persistent volume: %w", err)
 	}
+	pv.ResourceVersion = "" // Clear resource version to avoid conflicts on next update
 	return pv, controller.ProvisioningFinished, nil
 }
