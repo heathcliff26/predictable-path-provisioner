@@ -57,7 +57,7 @@
 				
 				<option value="file0">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/log.go (100.0%)</option>
 				
-				<option value="file1">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/provisioner.go (93.9%)</option>
+				<option value="file1">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/provisioner.go (94.0%)</option>
 				
 				<option value="file2">github.com/heathcliff26/predictable-path-provisioner/pkg/provisioner/root.go (60.7%)</option>
 				
@@ -330,7 +330,8 @@ func (p *provisioner) recycle(ctx context.Context, pv *corev1.PersistentVolume, 
         if err != nil </span>{
                 <span class="cov0" title="0">return nil, controller.ProvisioningFinished, fmt.Errorf("failed to update persistent volume: %w", err)
 </span>        }
-        <span class="cov8" title="1">return pv, controller.ProvisioningFinished, nil</span>
+        <span class="cov8" title="1">pv.ResourceVersion = "" // Clear resource version to avoid conflicts on next update
+        return pv, controller.ProvisioningFinished, nil</span>
 }
 </pre>
 		
